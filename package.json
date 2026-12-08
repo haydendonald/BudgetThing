@@ -1,6 +1,6 @@
 {
   "name": "budgetthing",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "This is a simple script to help me calculate my budgets with a run down format.",
   "main": "app.js",
   "bin": "app.js",
