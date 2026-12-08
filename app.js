@@ -76,42 +76,13 @@ async function buildBudgetJSON() {
     });
 }
 
-//Calculate a value to weekly
+//Convert a value from one period to another using exact periods per year
 function calculateToPeriod(value, originalPeriod, aimedPeriod) {
-    switch (aimedPeriod) {
-        case "weekly": {
-            switch (originalPeriod) {
-                case "weekly": { return value; }
-                case "fortnightly": { return value * 0.4615; }
-                case "monthly": { return value * 0.2308; }
-                case "yearly": { return value * 0.0192; }
-            }
-        }
-        case "fortnightly": {
-            switch (originalPeriod) {
-                case "weekly": { return value * 2.1667; }
-                case "fortnightly": { return value; }
-                case "monthly": { return value * 0.5; }
-                case "yearly": { return value * 0.0417; }
-            }
-        }
-        case "monthly": {
-            switch (originalPeriod) {
-                case "weekly": { return value * 4.3333; }
-                case "fortnightly": { return value * 2.0; }
-                case "monthly": { return value; }
-                case "yearly": { return value * 0.0833; }
-            }
-        }
-        case "yearly": {
-            switch (originalPeriod) {
-                case "weekly": { return value * 52.1429; }
-                case "fortnightly": { return value * 24.0; }
-                case "monthly": { return value * 12.0; }
-                case "yearly": { return value; }
-            }
-        }
-    }
+    const periodsPerYear = { "weekly": 52, "fortnightly": 26, "monthly": 12, "yearly": 1 };
+    const from = periodsPerYear[originalPeriod];
+    const to = periodsPerYear[aimedPeriod];
+    if (from === undefined || to === undefined) { return undefined; }
+    return value * from / to;
 }
 
 // Check if an expense object is a leaf (has period + amount directly)
