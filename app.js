@@ -203,42 +203,83 @@ async function processFile(fileLocation) {
 
     //Ok calculate what amount(s) should be put into each account
     term.bgBlue(`Here is the amount you should put into each account ${aimedPeriod}`);
+    // Account entries can name a top-level expense group (e.g. "health"),
+    // a sub-item inside a group (e.g. "rent" inside "house"),
+    // a remaining allocation, or another account
     var includedInAccount = {};
     var accountCalculations = {};
     for (var i in accounts) {
         var amount = 0;
+        var items = [];
         for (var j in accounts[i]) {
+            var name = accounts[i][j];
+            var found = false;
             for (var k in expenses) {
-                if (k == accounts[i][j]) { amount += expenses[k].amount; includedInAccount[k] = true; break; }
+                if (k == name) {
+                    amount += expenses[k].amount; items.push([k, expenses[k].amount]);
+                    includedInAccount[k] = true; found = true; break;
+                }
+                if (!isLeaf(expenses[k]) && name != "amount" && expenses[k].hasOwnProperty(name)) {
+                    amount += expenses[k][name].amount; items.push([name, expenses[k][name].amount]);
+                    includedInAccount[k + "." + name] = true; found = true; break;
+                }
             }
-            for (var k in remaining) {
-                if (k == accounts[i][j]) { amount += remaining[k].amount; includedInAccount[k] = true; break; }
+            if (!found) {
+                for (var k in remaining) {
+                    if (k == name) {
+                        amount += remaining[k].amount; items.push([k, remaining[k].amount]);
+                        includedInAccount[k] = true; found = true; break;
+                    }
+                }
             }
-            for (var k in accountCalculations) {
-                if (k == accounts[i][j]) { amount += accountCalculations[k]; break; }
+            if (!found && accountCalculations.hasOwnProperty(name)) {
+                amount += accountCalculations[name]; items.push([name, accountCalculations[name]]); found = true;
+            }
+            if (!found) {
+                term.brightRed(`\n! ${name} in ${i} does not match any expense, remaining or account\n`);
             }
         }
         accountCalculations[i] = amount;
         term.blue(`\n- ${i} should have $${amount} deposited ${aimedPeriod}\n`);
+        printAccountItems(items);
     }
 
     //The amounts that are not included will be allocated to the regular account
     var leftOverAccount = 0;
-    for(var i in expenses) {
-        if(!includedInAccount[i]) {
-            leftOverAccount += expenses[i].amount
+    var leftOverItems = [];
+    for (var i in expenses) {
+        if (includedInAccount[i]) { continue; }
+        if (isLeaf(expenses[i])) {
+            leftOverAccount += expenses[i].amount;
+            leftOverItems.push([i, expenses[i].amount]);
+        } else {
+            for (var j in expenses[i]) {
+                if (j != "amount" && !includedInAccount[i + "." + j]) {
+                    leftOverAccount += expenses[i][j].amount;
+                    leftOverItems.push([j, expenses[i][j].amount]);
+                }
+            }
         }
     }
-    for(var i in remaining) {
-        if(!includedInAccount[i]) {
-            leftOverAccount += remaining[i].amount
+    for (var i in remaining) {
+        if (!includedInAccount[i]) {
+            leftOverAccount += remaining[i].amount;
+            leftOverItems.push([i, remaining[i].amount]);
         }
     }
     term.blue(`\n- regular should have $${leftOverAccount} left over after depositing ${aimedPeriod}\n`);
+    printAccountItems(leftOverItems);
 
     term.black("\n\n");
     term.bgGreen("Ok i'm done!");
     term.black("\n\n");
+}
+
+//Print the items that make up an account's amount
+function printAccountItems(items) {
+    for (var i in items) {
+        term.blue(`\t- ${items[i][0]} = $${items[i][1]}\n`);
+    }
 }
 
 /**
